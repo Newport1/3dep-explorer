@@ -4,6 +4,22 @@ Lat/lon-first tools for USGS 3DEP coverage checks, small-box LPC pulls, and an i
 
 USGS 3DEP lidar covers the United States and its territories. Locations outside that coverage return a clear empty result instead of a crash.
 
+## Screenshots
+
+The in-browser explorer opens on a world map, then loads USGS 3DEP coverage and a DEM preview only for a selected location.
+
+**World map on load.** Pan, zoom, and search without requesting 3DEP coverage or DEM tiles.
+
+![World map on load, with no location selected and 3DEP mode off](docs/screenshots/world-map.png)
+
+**US coverage and DEM preview.** In 3DEP mode, a selected US circle shows the LPC coverage card. Preview terrain samples the 3DEP DEM for that area.
+
+![USGS 3DEP coverage card and on-demand DEM preview for the Washington Monument](docs/screenshots/us-coverage-dem-preview.png)
+
+**Out-of-coverage location.** Places outside USGS 3DEP coverage show a notice so another spot can be chosen.
+
+![Out-of-coverage notice for a location in Paris](docs/screenshots/out-of-coverage.png)
+
 ## What it does
 
 1. Takes `lat lon` and a radius (`500`, `500m`, `750m`, `2km`).
