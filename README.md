@@ -72,15 +72,11 @@ If the point has no 3DEP workunit, the CLI prints a short coverage miss and exit
 python3 check.py
 ```
 
-## What is not in git
-
 `.gitignore` drops `out/`, `*.laz`, `*.bin`, `*.png`. QL1 tiles are hundreds of MB; regenerate clips with `--pull`.
 
 ## In-browser explorer
 
 `web/` is the browser app: a world map on load, an explicit 3DEP mode, lat/lon or place search, LPC coverage card, and a DEM preview. It does not download LAZ.
-
-On load the map is a global view and makes **no** 3DEP coverage, DEM, or point-cloud requests. Enter 3DEP mode, then click or search a location. Only that selected circle is queried. Places outside USGS 3DEP coverage show a friendly message so you can pick another spot.
 
 ```
 cd web
