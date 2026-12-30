@@ -2,8 +2,7 @@
 
 Lat/lon-first tools for USGS 3DEP coverage checks, small-box LPC pulls, and an in-browser world map with on-demand terrain preview.
 
-USGS 3DEP lidar covers the United States and its territories. Locations outside that coverage return a clear empty result instead of a crash.
-
+USGS 3DEP lidar covers the United States and its territories.
 ## Screenshots
 
 The in-browser explorer opens on a world map, then loads USGS 3DEP coverage and a DEM preview only for a selected location.
