@@ -11,6 +11,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -23,6 +24,8 @@ EPT_URL = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/{workunit}/ept.j
 LPC_FILE = "USGS_LPC_{project}_{tile}.laz"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 DEFAULT_MAX_TILES = 4
+INDEX_QUERY_ATTEMPTS = 6
+INDEX_QUERY_BACKOFF_S = (0.25, 0.5, 0.75, 1.0, 1.0)
 
 _COL_SETS = (
     "ABCDEFGHJKLMNPQRSTUV",
@@ -160,22 +163,65 @@ def http_exists(url: str, timeout: int = 20) -> bool:
         return False
 
 
+def _index_payload_error(data) -> str | None:
+    """Return a service-error detail, or None when the payload is a query result.
+
+    The USGS index sometimes answers HTTP 200 with {"error": {...}} and no
+    features key. That is a failed query, not an empty coverage result.
+    Only an explicit features list is a successful lookup.
+    """
+    if not isinstance(data, dict):
+        return "response was not a JSON object"
+    if "error" in data:
+        err = data.get("error")
+        if isinstance(err, dict) and err.get("message"):
+            return str(err["message"])
+        return "error body"
+    if "features" not in data or not isinstance(data.get("features"), list):
+        return "response had no features list"
+    return None
+
+
+def _index_retry_detail(exc: BaseException) -> str:
+    reason = getattr(exc, "reason", None)
+    if reason:
+        return str(reason)
+    return str(exc) or type(exc).__name__
+
+
 def query_workunit(lat: float, lon: float) -> dict | None:
     params = (
         f"geometry={lon},{lat}&geometryType=esriGeometryPoint&inSR=4326"
         "&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json"
     )
-    try:
-        data = http_json(f"{INDEX_URL}?{params}")
-    except urllib.error.HTTPError as exc:
-        raise SystemExit(
-            f"3DEP index query failed ({exc.code}). "
-            "The National Map sometimes 403s non-browser clients; retry."
-        ) from exc
-    feats = data.get("features") or []
-    if not feats:
-        return None
-    return feats[0]["attributes"]
+    url = f"{INDEX_URL}?{params}"
+    last_detail = "unknown error"
+    for attempt in range(INDEX_QUERY_ATTEMPTS):
+        try:
+            data = http_json(url)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 403 or not (500 <= int(exc.code) <= 599):
+                raise SystemExit(
+                    f"3DEP index query failed ({exc.code}). "
+                    "The National Map sometimes 403s non-browser clients; retry."
+                ) from exc
+            last_detail = f"HTTP {exc.code}"
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+            last_detail = _index_retry_detail(exc)
+        else:
+            detail = _index_payload_error(data)
+            if detail is None:
+                feats = data["features"]
+                if not feats:
+                    return None
+                return feats[0]["attributes"]
+            last_detail = detail
+        if attempt + 1 < INDEX_QUERY_ATTEMPTS:
+            delay = INDEX_QUERY_BACKOFF_S[min(attempt, len(INDEX_QUERY_BACKOFF_S) - 1)]
+            time.sleep(delay)
+    raise SystemExit(
+        f"The USGS 3DEP index returned an error ({last_detail}). Try again."
+    )
 
 
 def probe_ept(workunit: str) -> dict:
